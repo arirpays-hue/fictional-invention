@@ -1,0 +1,35 @@
+name: Build Nintendo DS ROM
+
+on:
+  push:
+    branches: [ main, master ]
+    tags: [ 'v*' ]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-nds:
+    runs-on: ubuntu-latest
+    container:
+      image: skylyrac/blocksds:slim-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build NDS ROM
+        run: make -j$(nproc)
+
+      - name: Upload .nds Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: naval_battleship_nds
+          path: naval_battleship_nds.nds
+
+      - name: Create Release on Tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: naval_battleship_nds.nds
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
