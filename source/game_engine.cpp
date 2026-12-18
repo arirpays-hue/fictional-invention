@@ -203,7 +203,6 @@ static void placeFleet(GameState& gs, NavalShip out[MAX_SHIPS], int& outCount) {
         }
         if (allOk) { outCount = count; return; }
     }
-    // Deterministic fallback
     for (int i = 0; i < count; i++) {
         out[i] = {(uint8_t)i, specs[i].cls, specs[i].len, 1, 0, (uint8_t)(i % n), 0, ""};
         strncpy(out[i].name, specs[i].name, 13);
@@ -273,7 +272,6 @@ void initGame(GameState& gs, int stage, uint32_t seed) {
         gs.satCharges     = (gs.stage >= 7) ? 1 : 0;
     }
 
-    // Spawn ambient marine wildlife
     for (int i = 0; i < 6; i++) {
         gs.critters[i].x = 20.0f + (float)rngRange(gs, 210);
         gs.critters[i].y = 18.0f + (float)rngRange(gs, 130);
@@ -300,7 +298,6 @@ static void resolvePlayerHitCell(GameState& gs, int c, int r, bool& anyHit, bool
     int n = gs.gridSize;
     if (c < 0 || c >= n || r < 0 || r >= n) return;
 
-    // Check sea features
     for (int i = 0; i < gs.featureCount; i++) {
         SeaFeature& f = gs.features[i];
         if (!f.triggered && f.col == c && f.row == r) {
@@ -324,7 +321,6 @@ static void resolvePlayerHitCell(GameState& gs, int c, int r, bool& anyHit, bool
             } else {
                 anyCrate = true;
                 gs.score += 300;
-                // Repair one damaged player hull cell or grant weapon
                 bool repaired = false;
                 for (int si = 0; si < gs.playerShipCount && !repaired; si++) {
                     if (isShipSunk(gs.playerShips[si], gs.playerHits)) continue;
@@ -374,7 +370,6 @@ static void resolvePlayerHitCell(GameState& gs, int c, int r, bool& anyHit, bool
 }
 
 static void finishPlayerAction(GameState& gs, bool anyHit, bool anyMine, bool anyCrate, int sunkIdx, bool fromSpecial) {
-    // Tick supply crates
     for (int i = 0; i < gs.featureCount; i++) {
         if (!gs.features[i].triggered && gs.features[i].kind == 1) {
             if (--gs.features[i].turnsLeft <= 0) gs.features[i].triggered = 1;
@@ -435,7 +430,6 @@ static void finishPlayerAction(GameState& gs, bool anyHit, bool anyMine, bool an
     }
 }
 
-// 100% Fair Bayesian Probability Heatmap Enemy AI (zero peeking at hidden player ships!)
 static void pickBayesianTarget(GameState& gs, int& outC, int& outR, const uint8_t picked[MAX_GRID][MAX_GRID]) {
     int n = gs.gridSize;
     uint8_t forbidden[MAX_GRID][MAX_GRID];
@@ -448,7 +442,6 @@ static void pickBayesianTarget(GameState& gs, int& outC, int& outR, const uint8_
             if (gs.playerHits[r][c] == 1) forbidden[r][c] = 1;
         }
     }
-    // 8-way exclusion halo around already sunk ships
     int remLens[MAX_SHIPS];
     int remCount = 0;
     for (int i = 0; i < gs.playerShipCount; i++) {
@@ -477,7 +470,6 @@ static void pickBayesianTarget(GameState& gs, int& outC, int& outR, const uint8_
 
     for (int li = 0; li < remCount; li++) {
         int len = remLens[li];
-        // Horizontal legal placements
         for (int r = 0; r < n; r++) {
             for (int c0 = 0; c0 <= n - len; c0++) {
                 bool valid = true;
@@ -495,7 +487,6 @@ static void pickBayesianTarget(GameState& gs, int& outC, int& outR, const uint8_
             }
         }
         if (len <= 1) continue;
-        // Vertical legal placements
         for (int c = 0; c < n; c++) {
             for (int r0 = 0; r0 <= n - len; r0++) {
                 bool valid = true;
@@ -549,7 +540,11 @@ static void triggerEnemyCounterStrike(GameState& gs) {
     }
     if (launchedAny) {
         playNdsSfx(gs, shots > 1 ? sfx_alert : sfx_launch, 105);
-        snprintf(gs.statusMsg, sizeof(gs.statusMsg), shots > 1 ? "INCOMING %d-SHELL ENEMY BARRAGE!" : "ENEMY ARTILLERY INBOUND!", shots);
+        if (shots > 1) {
+            snprintf(gs.statusMsg, sizeof(gs.statusMsg), "INCOMING %d-SHELL ENEMY BARRAGE!", shots);
+        } else {
+            snprintf(gs.statusMsg, sizeof(gs.statusMsg), "ENEMY ARTILLERY INBOUND!");
+        }
     } else {
         gs.playerTurn = 1;
     }
@@ -749,7 +744,7 @@ void toggleFleetView(GameState& gs) {
 }
 
 void rotatePlayerShipAt(GameState& gs, int col, int row) {
-    if (gs.shotsFired > 0) return; // Allow ship rotation before opening fire
+    if (gs.shotsFired > 0) return;
     int idx = -1;
     for (int i = 0; i < gs.playerShipCount; i++) {
         if (shipContains(gs.playerShips[i], col, row)) { idx = i; break; }
@@ -783,7 +778,6 @@ void updateGameFrame(GameState& gs) {
     if (gs.shakeFrames > 0) gs.shakeFrames--;
     if (gs.flashFrames > 0) gs.flashFrames--;
 
-    // Ambient wildlife cruising
     for (int i = 0; i < 6; i++) {
         AmbientCritter& cr = gs.critters[i];
         cr.x += cr.vx;
@@ -794,12 +788,10 @@ void updateGameFrame(GameState& gs) {
         if (cr.y > 154.0f) { cr.y = 154.0f; cr.vy = -cr.vy; }
     }
 
-    // Occasional ambient wildlife audio
     if (gs.phase == PHASE_PLAYING && (gs.frame % 480 == 240)) {
         playNdsSfx(gs, ((gs.frame / 480) & 1) ? sfx_seagull : sfx_whale, 55);
     }
 
-    // Update VFX lifetimes
     for (int i = 0; i < MAX_VFX; i++) {
         if (gs.vfx[i].active) {
             gs.vfx[i].progress += (gs.vfx[i].kind >= 2) ? 0.025f : 0.045f;
@@ -809,7 +801,6 @@ void updateGameFrame(GameState& gs) {
 
     if (gs.phase != PHASE_PLAYING) return;
 
-    // Step ballistic missiles
     bool playerSalvoDone = false;
     bool pAnyHit = false, pAnyMine = false, pAnyCrate = false, pFromSpecial = false;
     int pSunkIdx = -1;
@@ -832,7 +823,6 @@ void updateGameFrame(GameState& gs) {
         }
     }
 
-    // Wait until last missile in a salvo lands before ending turn
     if (playerSalvoDone) {
         bool anyPlayerLeft = false;
         for (int i = 0; i < 8; i++) if (gs.missiles[i].active && !gs.missiles[i].isEnemy) anyPlayerLeft = true;
@@ -849,7 +839,6 @@ void updateGameFrame(GameState& gs) {
         }
     }
 
-    // Step Underwater Torpedo
     if (gs.torpedo.active) {
         gs.torpedo.curRow -= 0.14f;
         int curR = (int)gs.torpedo.curRow;
@@ -867,7 +856,6 @@ void updateGameFrame(GameState& gs) {
         }
     }
 
-    // Step Fighter Jet Squadron Airstrike
     if (gs.jets.active) {
         gs.jets.progress += 0.024f;
         float jetCol = gs.jets.progress * (float)(gs.gridSize + 2) - 1.0f;
@@ -884,7 +872,6 @@ void updateGameFrame(GameState& gs) {
         }
     }
 
-    // Enemy turn countdown
     if (!gs.playerTurn && gs.enemyDelayFrames > 0) {
         if (--gs.enemyDelayFrames == 0) {
             triggerEnemyCounterStrike(gs);
