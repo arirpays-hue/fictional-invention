@@ -31,7 +31,7 @@ int main(void) {
 
     uint32_t entropy = 0x5A17F321u;
 
-    while (pmMainLoop()) {
+    while (1) {
         scanKeys();
         uint32_t down = keysDown();
         touchPosition touch;
@@ -106,6 +106,8 @@ int main(void) {
         renderBottomScreen(gs, backMain);
 
         swiWaitForVBlank();
+        DC_FlushRange(backMain, sizeof(backMain));
+        DC_FlushRange(backSub,  sizeof(backSub));
         dmaCopy(backMain, fbMain, sizeof(backMain));
         dmaCopy(backSub,  fbSub,  sizeof(backSub));
     }
